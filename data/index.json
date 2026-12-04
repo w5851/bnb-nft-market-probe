@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-03T20:35:03Z",
-  "total_fills": 1039,
+  "updated_at": "2026-12-04T13:27:31Z",
+  "total_fills": 1061,
   "block_range": {
     "from": 131718646,
-    "to": 137253350
+    "to": 137374393
   },
   "by_observed_day": {
     "2026-11-05": 139,
@@ -34,19 +34,20 @@
     "2026-11-30": 5,
     "2026-12-01": 7,
     "2026-12-02": 3,
-    "2026-12-03": 2
+    "2026-12-03": 2,
+    "2026-12-04": 22
   },
   "by_collection": {
-    "0xadc466855ebe8d1402c5f7e6706fccc3aedb44a0": 139,
-    "0x051e3c6ee112478e302ed79736ec94d69f47a7ca": 84,
+    "0xadc466855ebe8d1402c5f7e6706fccc3aedb44a0": 141,
+    "0x051e3c6ee112478e302ed79736ec94d69f47a7ca": 87,
     "0x43bde1047a25274c377800da13eaaa506f29618b": 76,
     "0xdf7952b35f24acf7fc0487d01c8d5690a60dba07": 73,
     "0xe6f772346d9fc44942d6cbc92682d497d5b86665": 55,
     "0xb777c52296f0d7d3c5cab7ae0c1aaac6b014b256": 54,
+    "0x5101e55fb32b1e55ccfff8307cc3f54baf28ed42": 52,
     "0xbc2d8b6f4c4e2803c5e842e6e8250b79ee442b78": 50,
     "0x74164ed868bfad68eaaffa36f828019456d520da": 46,
     "0x19ed0aa07929d205967c4b7d1b8e57b695e9f80b": 40,
-    "0x5101e55fb32b1e55ccfff8307cc3f54baf28ed42": 37,
     "0xc38c95899cd21522ef5db37cd6be4cb422cef58a": 33,
     "0xdef69304793ed90a3b788182c0a7201e2f0aab93": 29,
     "0xc4059d2f9f6f86695896e68f3e73e1e6cc3791c8": 26,
@@ -82,6 +83,7 @@
     "0xd89b226023eb69ea455d2d63e46fa4c9cd62f200": 2,
     "0xe0deb1a792eebd9cba7fd74b70a283bfa2630771": 2,
     "0xf068cc171fb3c35ccd39ac5fbc03b33cf954dcfb": 2,
+    "0xf66d1831a56f485da04c9beab5c140f379bc7dc1": 2,
     "0x111738f3937547bf9fb2ca36b0e9ef0fcdd18d89": 1,
     "0xafb50403c0838d5b45f8748138ba33a70e23b8cf": 1,
     "0xd12c42935f06b37337588b9169ba1593b534eb86": 1,
