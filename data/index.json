@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-05T07:59:43Z",
-  "total_fills": 1078,
+  "updated_at": "2026-12-05T18:49:07Z",
+  "total_fills": 1079,
   "block_range": {
     "from": 131718646,
-    "to": 137534089
+    "to": 137590610
   },
   "by_observed_day": {
     "2026-11-05": 139,
@@ -36,7 +36,7 @@
     "2026-12-02": 3,
     "2026-12-03": 2,
     "2026-12-04": 24,
-    "2026-12-05": 15
+    "2026-12-05": 16
   },
   "by_collection": {
     "0xadc466855ebe8d1402c5f7e6706fccc3aedb44a0": 155,
@@ -100,7 +100,8 @@
     "0xe66843372f9147dd0f28706c9b4b0c78078be06b": 1,
     "0x09ca48306b00213764b5819dc8a9f1c90fb897f3": 1,
     "0xbdede6f507931638daca8db8c61422aff7566190": 1,
-    "0x5add3ef02f9d0810a8936806e48eaad958ec0b77": 1
+    "0x5add3ef02f9d0810a8936806e48eaad958ec0b77": 1,
+    "0x85f0e02cb992aa1f9f47112f815f519ef1a59e2d": 1
   },
   "source": "Element exchange 0xb3e3DfCb2d9f3DdE16d78B9e6EB3538Eb32B5ae1 (0x-Protocol v4 fills)",
   "note": "Samples, not a continuous record: each run reads whatever the public RPC still serves (~50k blocks)."
