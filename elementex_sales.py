@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from collections import defaultdict
@@ -61,11 +62,20 @@ SELL_FILLED = "0x9c248aa1a265aa616f707b979d57f4529bb63a4fc34dc7fc61fdddc18410f74
 BUY_FILLED = "0xd90a5c60975c6ff8eafcf02088e7b50ae5d9e156a79206ba553df1c4fb4594c2"
 ZERO_ADDR = "0x" + "00" * 32
 
+# Public endpoints, tried in order. Measured 2026-12-20:
+#   nodereal (public key) serves >=45,000 blocks of address-filtered logs
+#   publicnode now 403s anything deeper than ~5,000 blocks (it served ~50,000 in Nov)
+#   dataseed answers "limit exceeded" even for 1,000 blocks
+#   ankr requires an API key
+# Set BNB_RPC_URL to use your own endpoint ahead of the public ones.
 LOG_RPCS = [
+    "https://bsc-mainnet.nodereal.io/v1/64a9df0874fb4a93b9d0a3849de012d3",
     "https://bsc.publicnode.com",
     "https://bsc-dataseed.bnbchain.org",
     "https://rpc.ankr.com/bsc",
 ]
+if os.environ.get("BNB_RPC_URL", "").strip():
+    LOG_RPCS.insert(0, os.environ["BNB_RPC_URL"].strip())
 
 
 def word(data: bytes, index: int) -> bytes:
@@ -181,7 +191,7 @@ def fetch_fills(blocks: int, chunk: int = 10000, timeout: float = 40.0):
     be wrong. `cl.log_retention_blocks` measures the real limit first.
     """
     head = cl.BnbRpc(None, timeout=20.0).block_number()
-    last_error = ""
+    errors: list[str] = []
     for url in LOG_RPCS:
         rpc = cl.BnbRpc([url], timeout=timeout)
         assets = Assets(rpc)
@@ -213,7 +223,7 @@ def fetch_fills(blocks: int, chunk: int = 10000, timeout: float = 40.0):
                     ],
                 ) or []
             except cl.RpcError as exc:
-                last_error = f"{url}: {str(exc)[:90]}"
+                errors.append(f"{url}: {str(exc)[:90]}")
                 ok = False
                 break
             for log in logs:
@@ -225,7 +235,7 @@ def fetch_fills(blocks: int, chunk: int = 10000, timeout: float = 40.0):
             cursor = start - 1
         if ok:
             return head, rpc, rows, url, effective
-    return None, None, [], last_error, 0
+    return None, None, [], " | ".join(errors), 0
 
 
 def main() -> int:

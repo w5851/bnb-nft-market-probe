@@ -32,12 +32,16 @@ jobs:
           python-version: "3.12"
 
       - name: Decode Element exchange fills
+        env:
+          BNB_RPC_URL: ${{ secrets.BNB_RPC_URL }}
         run: |
+          set -o pipefail
           python elementex_sales.py --blocks "${{ inputs.blocks || '45000' }}" --top 20 \
             --json-out elementex.json | tee elementex.txt
 
       - name: Fold into the dataset
         run: |
+          set -o pipefail
           python build_dataset.py --input elementex.json | tee dataset.txt
           {
             echo "## BNB Chain NFT fills — $(date -u +'%Y-%m-%d %H:%M UTC')"
