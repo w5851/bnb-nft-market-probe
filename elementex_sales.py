@@ -37,9 +37,9 @@ fills across 10 collections in about 6 seconds. The same chain time on Seaport
 returned 1-2 trades, which is why `market_sales.py` on its own reads as "nobody
 trades on BSC".
 
-Window caveat: the free public endpoints only serve roughly the last 50,000 blocks of
-logs (publicnode answers older ranges with `[]`, not an error). `fetch_fills` measures
-that limit and clamps the window, so `window=` in the output is what was actually read.
+Window caveat: public RPC retention and range limits change. The anonymous fallback
+uses a recent, conservatively bounded sample; configure BNB_RPC_URL for longer
+history. The reported window is the actually verified range, not the requested one.
 """
 
 from __future__ import annotations
@@ -62,20 +62,56 @@ SELL_FILLED = "0x9c248aa1a265aa616f707b979d57f4529bb63a4fc34dc7fc61fdddc18410f74
 BUY_FILLED = "0xd90a5c60975c6ff8eafcf02088e7b50ae5d9e156a79206ba553df1c4fb4594c2"
 ZERO_ADDR = "0x" + "00" * 32
 
-# Public endpoints, tried in order. Measured 2026-12-20:
-#   nodereal (public key) serves >=45,000 blocks of address-filtered logs
-#   publicnode now 403s anything deeper than ~5,000 blocks (it served ~50,000 in Nov)
-#   dataseed answers "limit exceeded" even for 1,000 blocks
-#   ankr requires an API key
-# Set BNB_RPC_URL to use your own endpoint ahead of the public ones.
-LOG_RPCS = [
-    "https://bsc-mainnet.nodereal.io/v1/64a9df0874fb4a93b9d0a3849de012d3",
-    "https://bsc.publicnode.com",
-    "https://bsc-dataseed.bnbchain.org",
-    "https://rpc.ankr.com/bsc",
-]
-if os.environ.get("BNB_RPC_URL", "").strip():
-    LOG_RPCS.insert(0, os.environ["BNB_RPC_URL"].strip())
+# PublicNode permits address-filtered eth_getLogs. In January 2027 a recent
+# 4,000-block range was verified, but a deep anonymous request returned 403.
+# Never assume that an unavailable old range is empty. An operator-provided
+# endpoint may serve a longer window; its URL must not appear in reports.
+PUBLIC_RPC = "https://bsc.publicnode.com"
+PUBLIC_WINDOW = 4_000
+
+
+def log_sources():
+    configured = os.environ.get("BNB_RPC_URL", "").strip()
+    if configured and configured.rstrip("/") != PUBLIC_RPC:
+        yield "configured RPC", configured, None
+    yield "PublicNode", PUBLIC_RPC, PUBLIC_WINDOW
+
+
+def read_logs(rpc, address: str, topics: list, start: int, end: int) -> list:
+    result = rpc.call("eth_getLogs", [{
+        "address": address, "fromBlock": hex(start), "toBlock": hex(end),
+        "topics": topics,
+    }])
+    if not isinstance(result, list):
+        raise cl.RpcError("missing or invalid log result")
+    for log in result:
+        if (not isinstance(log, dict) or str(log.get("address", "")).lower() != address.lower()
+                or not start <= int(log["blockNumber"], 16) <= end
+                or log.get("removed")):
+            raise cl.RpcError("invalid log in requested range")
+    return result
+
+
+def verify_window(rpc, floor: int, head: int) -> None:
+    # A quiet NFT window is normal; probe a high-volume token at the oldest
+    # requested block to distinguish that from silent log pruning.
+    logs = read_logs(rpc, cl.USDT_BSC, [cl.TRANSFER_TOPIC], floor, min(head, floor + 9))
+    if not logs:
+        raise cl.RpcError("oldest block window could not be verified")
+
+
+def rpc_failure(exc: Exception) -> str:
+    # Never send the configured URL or an upstream message that could echo it
+    # to CI logs/artifacts.
+    if isinstance(exc, cl.RpcError) and type(exc.code) is int:
+        return f"RPC error (code {exc.code})"
+    text = str(exc)
+    for code in (401, 403, 429, 500, 502, 503, 504):
+        if f"HTTP Error {code}" in text:
+            return f"HTTP {code}"
+    if "oldest block window could not be verified" in text:
+        return "log-history probe returned no events"
+    return type(exc).__name__
 
 
 def word(data: bytes, index: int) -> bytes:
@@ -182,71 +218,63 @@ def decode_fill(log: dict, side: str, assets: Assets) -> dict | None:
     }
 
 
-def fetch_fills(blocks: int, chunk: int = 10000, timeout: float = 40.0):
-    """Returns (head, rpc, rows, source, effective_blocks).
+def fetch_fills(blocks: int, chunk: int = 1000, timeout: float = 40.0):
+    """Return (head, rpc, rows, source label, actual verified block count).
 
-    `effective_blocks` is clamped to what the endpoint can actually still serve: some
-    providers answer old `eth_getLogs` ranges with an empty list instead of an error, so
-    a 300,000-block request would silently become ~50,000 blocks and every total would
-    be wrong. `cl.log_retention_blocks` measures the real limit first.
+    The configured source is tried first. The public fallback uses a conservative
+    window and contiguous chunks. A source is accepted only if its oldest
+    requested window is verifiable and every chunk succeeds; incomplete windows
+    are never published as zero fills. Access/rate errors are not retried there.
     """
-    head = cl.BnbRpc(None, timeout=20.0).block_number()
+    if blocks <= 0 or chunk <= 0:
+        raise ValueError("blocks and chunk must be positive")
     errors: list[str] = []
-    for url in LOG_RPCS:
-        rpc = cl.BnbRpc([url], timeout=timeout)
-        assets = Assets(rpc)
-        retention = cl.log_retention_blocks(rpc, head)
-        effective = blocks
-        if retention and blocks > retention:
-            effective = retention
-            print(
-                f"note: {url} keeps only ~{retention:,} blocks of logs "
-                f"(~{retention * 0.45 / 3600:.1f}h); window {blocks:,} -> {effective:,}",
-                flush=True,
-            )
-        floor = max(0, head - effective + 1)
-        rows: list[dict] = []
-        cursor = head
-        ok = True
-        while cursor >= floor:
-            start = max(floor, cursor - chunk + 1)
-            try:
-                logs = rpc.call(
-                    "eth_getLogs",
-                    [
-                        {
-                            "address": ELEMENT_EX,
-                            "fromBlock": hex(start),
-                            "toBlock": hex(cursor),
-                            "topics": [[SELL_FILLED, BUY_FILLED]],
-                        }
-                    ],
-                ) or []
-            except cl.RpcError as exc:
-                errors.append(f"{url}: {str(exc)[:90]}")
-                ok = False
-                break
-            for log in logs:
-                topic0 = (log.get("topics") or [""])[0]
-                side = "sell" if topic0 == SELL_FILLED else "buy"
-                row = decode_fill(log, side, assets)
-                if row:
+    for label, url, max_window in log_sources():
+        rpc = cl.BnbRpc([url], timeout=timeout, rounds=1)
+        try:
+            if rpc.chain_id() != cl.CHAIN_ID_BSC:
+                raise cl.RpcError("unexpected chain ID")
+            head = rpc.block_number()
+            effective = min(blocks, head + 1, max_window if max_window is not None else blocks)
+            floor = head - effective + 1
+            verify_window(rpc, floor, head)
+            if effective != blocks:
+                print(f"note: {label} window {blocks:,} -> {effective:,} verified blocks", flush=True)
+            assets = Assets(rpc)
+            rows: list[dict] = []
+            cursor = head
+            while cursor >= floor:
+                # PublicNode succeeded at 1,000 blocks/request; operator
+                # endpoints may use a larger explicitly requested chunk.
+                span = min(chunk, 1000) if max_window is not None else chunk
+                start = max(floor, cursor - span + 1)
+                for log in read_logs(rpc, ELEMENT_EX, [[SELL_FILLED, BUY_FILLED]], start, cursor):
+                    topic = (log.get("topics") or [""])[0]
+                    if topic not in (SELL_FILLED, BUY_FILLED):
+                        raise cl.RpcError("unexpected event topic")
+                    row = decode_fill(log, "sell" if topic == SELL_FILLED else "buy", assets)
+                    if row is None:
+                        raise cl.RpcError("malformed fill")
                     rows.append(row)
-            cursor = start - 1
-        if ok:
-            return head, rpc, rows, url, effective
+                cursor = start - 1
+            return head, rpc, rows, label, effective
+        except (cl.RpcError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            errors.append(f"{label}: {rpc_failure(exc)}")
+            print(f"warning: {errors[-1]}; no sample published from this source", file=sys.stderr)
     return None, None, [], " | ".join(errors), 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--blocks", type=int, default=100000)
-    ap.add_argument("--chunk", type=int, default=10000)
+    ap.add_argument("--chunk", type=int, default=1000)
     ap.add_argument("--contract", help="only report trades for this NFT contract")
     ap.add_argument("--top", type=int, default=15)
     ap.add_argument("--json-out", default="")
     args = ap.parse_args()
 
+    if args.blocks <= 0 or args.chunk <= 0:
+        ap.error("--blocks and --chunk must be positive")
     started = time.time()
     head, rpc, rows, source, effective = fetch_fills(args.blocks, args.chunk)
     if head is None:
@@ -292,7 +320,8 @@ def main() -> int:
     if args.json_out:
         Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.json_out).write_text(
-            json.dumps({"head": head, "window_blocks": args.blocks, "trades": rows}, indent=2),
+            json.dumps({"head": head, "from_block": head - effective + 1, "window_blocks": effective,
+                        "requested_window_blocks": args.blocks, "source": source, "trades": rows}, indent=2),
             encoding="utf-8",
         )
         print(f"\nwrote {args.json_out}")
