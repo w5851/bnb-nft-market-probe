@@ -149,7 +149,8 @@ def main() -> int:
             json.dumps(
                 {
                     "head": head,
-                    "window_blocks": args.blocks,
+                    "window_blocks": effective,
+                    "requested_window_blocks": args.blocks,
                     "bnb_usd": args.bnb_usd,
                     "collections": ranked,
                 },

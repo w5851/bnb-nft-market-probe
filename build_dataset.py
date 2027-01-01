@@ -103,7 +103,8 @@ def main() -> int:
         "by_observed_day": dict(sorted(by_day.items())),
         "by_collection": dict(sorted(by_collection.items(), key=lambda kv: -kv[1])[:200]),
         "source": "Element exchange 0xb3e3DfCb2d9f3DdE16d78B9e6EB3538Eb32B5ae1 (0x-Protocol v4 fills)",
-        "note": "Samples, not a continuous record: each run reads whatever the public RPC still serves (~50k blocks).",
+        "note": "Samples, not a continuous record. Each run records its verified block window.",
+        "last_sample": {k: payload[k] for k in ("head", "from_block", "window_blocks", "requested_window_blocks", "source") if k in payload} if "from_block" in payload else None,
     }
 
     print(f"input={len(trades)} new={added} total={len(rows)}")

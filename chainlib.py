@@ -271,12 +271,15 @@ class RpcError(RuntimeError):
 
 
 class BnbRpc:
-    def __init__(self, urls: Sequence[str] | None = None, timeout: float = 20.0):
+    def __init__(self, urls: Sequence[str] | None = None, timeout: float = 20.0, *, rounds: int = 2):
         urls = [u for u in (urls or DEFAULT_RPC_URLS) if u]
         if not urls:
             raise RpcError("no RPC URL configured")
         self.urls = urls
         self.timeout = timeout
+        if rounds < 1:
+            raise ValueError("rounds must be positive")
+        self.rounds = rounds
         self._request_id = 0
         self._active = 0
         self.last_endpoint: str | None = None
@@ -304,7 +307,7 @@ class BnbRpc:
     def call(self, method: str, params: Sequence[Any] | None = None) -> Any:
         params = list(params or [])
         errors: list[str] = []
-        rounds = 2
+        rounds = self.rounds
         for attempt in range(len(self.urls) * rounds):
             if attempt >= len(self.urls):
                 time.sleep(0.2)
@@ -351,7 +354,7 @@ class BnbRpc:
         self._request_id = base + len(calls)
 
         errors: list[str] = []
-        rounds = 2
+        rounds = self.rounds
         for attempt in range(len(self.urls) * rounds):
             if attempt >= len(self.urls):
                 time.sleep(0.2)

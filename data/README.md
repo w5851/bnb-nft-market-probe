@@ -13,15 +13,7 @@ of the repository that is meant to be *used*, not just read.
 
 ## Why it is sampled rather than continuous
 
-Public BSC RPCs serve roughly the last **50,000 blocks** of `eth_getLogs`
-(≈5.6 h) and then return an *empty array* instead of an error — the failure is
-silent, which is exactly why so many "300k block" analyses are wrong. A once-a-day
-job would therefore leave a 19-hour hole. The job is scheduled every 5 hours so
-consecutive windows *would* overlap slightly; because GitHub's scheduler often
-runs it 8–12 hours apart, treat the file as repeated samples with visible gaps
-rather than a continuous record. `build_dataset.py` dedupes by
-`(tx, order_hash, side, token_id)`, so windows that do overlap add rows instead
-of repeating them.
+Public BSC RPCs differ in history depth and per-request limits, and sometimes silently return an empty array for old ranges. The ElementEx sampler first checks a high-volume token at the oldest block, then scans every requested chunk. It publishes no sample if any required chunk fails. As of January 2027, its keyless PublicNode fallback is capped at 4,000 recent blocks; the requested 45,000-block window requires an authorized endpoint configured via Actions secret `BNB_RPC_URL`. GitHub's scheduler is best-effort. At this public fallback depth, substantial gaps are expected even when every scheduled run succeeds. `index.json` records the last sample's actual block range and its requested range; `build_dataset.py` dedupes by `(tx, order_hash, side, token_id)`.
 
 `token_id` has to be in that key: one order can settle several tokens in a single
 transaction. A collection-wide offer filled four token ids in one tx, so keying on
