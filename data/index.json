@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-24T00:28:48Z",
+  "updated_at": "2027-01-01T21:43:30Z",
   "total_fills": 1528,
   "block_range": {
     "from": 131718646,
@@ -132,5 +132,12 @@
     "0xf9d00b7a2992de00ebc5f9f04baf95d44c542102": 1
   },
   "source": "Element exchange 0xb3e3DfCb2d9f3DdE16d78B9e6EB3538Eb32B5ae1 (0x-Protocol v4 fills)",
-  "note": "Samples, not a continuous record: each run reads whatever the public RPC still serves (~50k blocks)."
+  "note": "Samples, not a continuous record. Each run records its verified block window.",
+  "last_sample": {
+    "head": 142825495,
+    "from_block": 142821496,
+    "window_blocks": 4000,
+    "requested_window_blocks": 45000,
+    "source": "PublicNode"
+  }
 }
