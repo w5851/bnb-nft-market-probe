@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-02T06:42:27Z",
+  "updated_at": "2027-01-02T16:56:55Z",
   "total_fills": 1531,
   "block_range": {
     "from": 131718646,
@@ -135,8 +135,8 @@
   "source": "Element exchange 0xb3e3DfCb2d9f3DdE16d78B9e6EB3538Eb32B5ae1 (0x-Protocol v4 fills)",
   "note": "Samples, not a continuous record. Each run records its verified block window.",
   "last_sample": {
-    "head": 142897328,
-    "from_block": 142893329,
+    "head": 142979218,
+    "from_block": 142975219,
     "window_blocks": 4000,
     "requested_window_blocks": 45000,
     "source": "PublicNode"
